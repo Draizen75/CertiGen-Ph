@@ -11,6 +11,7 @@ interface Props {
   placeholders: string[];
   delimiters: { start: string; end: string };
   columns: string[];
+  initialMapping?: Record<string, string>;
   onMappingComplete: (mapping: Record<string, string>) => void;
   onBack: () => void;
 }
@@ -29,8 +30,20 @@ function buildAutoMapping(placeholders: string[], columns: string[]) {
   return result;
 }
 
-export function Mapping({ placeholders, delimiters, columns, onMappingComplete, onBack }: Props) {
-  const [mapping, setMapping] = useState<Record<string, string>>(() => buildAutoMapping(placeholders, columns));
+export function Mapping({ placeholders, delimiters, columns, initialMapping, onMappingComplete, onBack }: Props) {
+  const [mapping, setMapping] = useState<Record<string, string>>(() => {
+    const auto = buildAutoMapping(placeholders, columns);
+    if (!initialMapping || Object.keys(initialMapping).length === 0) return auto;
+    const columnSet = new Set(columns);
+    const merged: Record<string, string> = { ...auto };
+    placeholders.forEach((placeholder) => {
+      const prevCol = initialMapping[placeholder];
+      if (prevCol && columnSet.has(prevCol)) {
+        merged[placeholder] = prevCol;
+      }
+    });
+    return merged;
+  });
   const unmapped = useMemo(() => placeholders.filter((placeholder) => !mapping[placeholder]), [placeholders, mapping]);
   const mappedCount = placeholders.length - unmapped.length;
 

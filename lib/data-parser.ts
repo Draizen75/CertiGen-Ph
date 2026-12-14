@@ -50,7 +50,8 @@ function parseCsvText(input: string): string[][] {
       continue;
     }
 
-    if (character === '"' && field.length === 0) {
+    if (character === '"' && field.trim().length === 0) {
+      field = "";
       inQuotes = true;
     } else if (character === ",") {
       row.push(field);
@@ -86,15 +87,15 @@ export async function parseExcelData(file: File): Promise<Recipient[]> {
     await workbook.xlsx.load(await file.arrayBuffer());
     const worksheet = workbook.worksheets[0];
 
-    if (!worksheet || worksheet.rowCount === 0) {
+    if (!worksheet || worksheet.actualRowCount === 0) {
       throw new Error("No worksheet data was found in this file.");
-    }
-    if (worksheet.rowCount > MAX_WORKSHEET_ROWS) {
-      throw new Error("This spreadsheet has too many rows to inspect safely. Split it into smaller files and retry.");
     }
 
     rows = [];
     worksheet.eachRow({ includeEmpty: false }, (worksheetRow) => {
+      if (rows.length >= MAX_WORKSHEET_ROWS) {
+        throw new Error("This spreadsheet has too many rows to inspect safely. Split it into smaller files and retry.");
+      }
       rows.push(
         Array.from({ length: worksheetRow.cellCount }, (_, index) =>
           String(worksheetRow.getCell(index + 1).text ?? ""),
@@ -110,7 +111,10 @@ export async function parseExcelData(file: File): Promise<Recipient[]> {
     throw new Error("This spreadsheet has too many rows to inspect safely. Split it into smaller files and retry.");
   }
 
-  const headerRow = rows[0];
+  const headerRow = [...rows[0]];
+  while (headerRow.length > 0 && String(headerRow[headerRow.length - 1] ?? "").trim() === "") {
+    headerRow.pop();
+  }
   const headers: string[] = [];
   const seen = new Set<string>();
   const columnCount = headerRow.length;

@@ -18,7 +18,7 @@ interface Props {
 
 export function Review({ recipients, mapping, placeholders, delimiters, outputMode, onBack, onGenerate }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const selectedRecipient = recipients[selectedIndex] ?? {};
+  const selectedRecipient = useMemo(() => recipients[selectedIndex] ?? {}, [recipients, selectedIndex]);
   const fields = useMemo(() => placeholders.map((placeholder) => ({
     placeholder,
     column: mapping[placeholder] ?? "",
@@ -27,6 +27,14 @@ export function Review({ recipients, mapping, placeholders, delimiters, outputMo
   const missingCount = useMemo(() => recipients.reduce((count, recipient) => (
     count + placeholders.filter((placeholder) => !String(recipient[mapping[placeholder] ?? ""] ?? "").trim()).length
   ), 0), [recipients, placeholders, mapping]);
+  const nameColumn = useMemo(() => {
+    const entries = Object.entries(mapping);
+    return (
+      entries.find(([p]) => p.toLowerCase() === "name")?.[1] ??
+      entries.find(([p]) => p.toLowerCase().includes("name"))?.[1] ??
+      entries.find(([p]) => p.toLowerCase().includes("recipient"))?.[1]
+    );
+  }, [mapping]);
   const isCombined = outputMode === "COMBINED_DOCX";
 
   return (
@@ -87,11 +95,20 @@ export function Review({ recipients, mapping, placeholders, delimiters, outputMo
               onChange={(event) => setSelectedIndex(Number(event.target.value))}
               className="h-9 max-w-48 rounded-lg border border-input bg-background px-2 text-sm text-foreground"
             >
-              {recipients.map((recipient, index) => (
-                <option key={index} value={index}>
-                  {index + 1}. {String(recipient.NAME ?? recipient.Name ?? recipient.name ?? Object.values(recipient)[0] ?? "Recipient").slice(0, 36)}
-                </option>
-              ))}
+              {recipients.map((recipient, index) => {
+                const labelValue =
+                  (nameColumn ? recipient[nameColumn] : undefined) ??
+                  recipient.NAME ??
+                  recipient.Name ??
+                  recipient.name ??
+                  Object.values(recipient)[0] ??
+                  "Recipient";
+                return (
+                  <option key={index} value={index}>
+                    {index + 1}. {String(labelValue).slice(0, 36)}
+                  </option>
+                );
+              })}
             </select>
           </label>
         </div>

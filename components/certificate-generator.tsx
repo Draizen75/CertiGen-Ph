@@ -28,8 +28,20 @@ export function CertificateGenerator() {
   const [placeholders, setPlaceholders] = useState<string[]>([]);
   const [delimiters, setDelimiters] = useState<{ start: string; end: string }>({ start: "{{", end: "}}" });
   const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [dataFileName, setDataFileName] = useState<string | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [outputMode, setOutputMode] = useState<OutputMode>("COMBINED_DOCX");
+
+  const resetWorkflow = () => {
+    setCurrentStep("template");
+    setTemplateFile(null);
+    setPlaceholders([]);
+    setDelimiters({ start: "{{", end: "}}" });
+    setRecipients([]);
+    setDataFileName(null);
+    setMapping({});
+    setOutputMode("COMBINED_DOCX");
+  };
 
   const currentStepIndex = steps.findIndex((step) => step.id === currentStep);
   const nextStep = () => {
@@ -65,8 +77,7 @@ export function CertificateGenerator() {
                     {isComplete ? <Check className="size-4" /> : index + 1}
                   </span>
                   <span className={`max-w-full truncate text-[10px] font-medium sm:text-xs ${isCurrent ? "text-primary" : isComplete ? "text-foreground" : "text-muted-foreground"}`}>
-                    <span className="sm:hidden">{step.shortLabel}</span>
-                    <span className="hidden sm:inline">{step.label}</span>
+                    {step.label}
                   </span>
                 </div>
               </li>
@@ -79,11 +90,16 @@ export function CertificateGenerator() {
         <CardContent className="px-4 py-5 sm:px-7 sm:py-8">
           {currentStep === "template" && (
             <TemplateUpload
+              initialFile={templateFile}
+              initialPlaceholders={placeholders}
+              initialDelimiters={delimiters}
               onFileSelected={(file, foundPlaceholders, delimiter) => {
+                if (file !== templateFile) {
+                  setMapping({});
+                }
                 setTemplateFile(file);
                 setPlaceholders(foundPlaceholders);
                 setDelimiters(delimiter);
-                setMapping({});
                 nextStep();
               }}
             />
@@ -91,9 +107,19 @@ export function CertificateGenerator() {
 
           {currentStep === "data" && (
             <DataInput
-              onDataReady={(data) => {
+              initialData={recipients}
+              initialFileName={dataFileName}
+              onDataReady={(data, fileName) => {
+                const nextColumns = new Set(data.length > 0 ? Object.keys(data[0]) : []);
+                setMapping((prev) => {
+                  const preserved: Record<string, string> = {};
+                  Object.entries(prev).forEach(([placeholder, col]) => {
+                    if (nextColumns.has(col)) preserved[placeholder] = col;
+                  });
+                  return preserved;
+                });
                 setRecipients(data);
-                setMapping({});
+                setDataFileName(fileName);
                 nextStep();
               }}
               onBack={prevStep}
@@ -105,6 +131,7 @@ export function CertificateGenerator() {
               placeholders={placeholders}
               delimiters={delimiters}
               columns={recipients.length > 0 ? Object.keys(recipients[0]) : []}
+              initialMapping={mapping}
               onMappingComplete={(nextMapping) => {
                 setMapping(nextMapping);
                 nextStep();
@@ -116,6 +143,7 @@ export function CertificateGenerator() {
           {currentStep === "options" && (
             <Options
               recipientsCount={recipients.length}
+              initialOutputMode={outputMode}
               onBack={prevStep}
               onGenerate={(mode) => {
                 setOutputMode(mode);
@@ -144,6 +172,7 @@ export function CertificateGenerator() {
               delimiters={delimiters}
               outputMode={outputMode}
               onBack={() => setCurrentStep("options")}
+              onReset={resetWorkflow}
             />
           )}
         </CardContent>

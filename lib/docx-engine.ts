@@ -16,10 +16,10 @@ export async function getPlaceholdersFromDocx(file: File): Promise<{ placeholder
 
     // Define supported patterns
     const patterns = [
-      { start: "{{", end: "}}", regex: /\{\{(.+?)\}\}/g },
-      { start: "[", end: "]", regex: /\[([A-Z0-9_]{2,})\]/g }, // Restricted to avoid common [text]
-      { start: "<", end: ">", regex: /<(.+?)>/g },
-      { start: "«", end: "»", regex: /«(.+?)»/g },
+      { start: "{{", end: "}}", regex: /\{\{([^{}\r\n]+?)\}\}/g },
+      { start: "[", end: "]", regex: /\[([A-Za-z0-9_ -]{2,})\]/g },
+      { start: "<", end: ">", regex: /<([A-Za-z0-9_ -]{2,})>/g },
+      { start: "«", end: "»", regex: /«([^«»\r\n]+?)»/g },
     ];
 
     let bestPattern = patterns[0];
@@ -33,8 +33,11 @@ export async function getPlaceholdersFromDocx(file: File): Promise<{ placeholder
       pattern.regex.lastIndex = 0;
       let count = 0;
       while ((match = pattern.regex.exec(text)) !== null) {
-        placeholders.add(match[1].trim());
-        count++;
+        const cleaned = match[1].trim();
+        if (cleaned) {
+          placeholders.add(cleaned);
+          count++;
+        }
       }
       
       if (count > maxMatches) {
@@ -65,6 +68,10 @@ export async function generateDocx(
       paragraphLoop: true,
       linebreaks: true,
       delimiters: delimiters,
+      parser: (tag: string) => ({
+        get: (scope: Record<string, unknown>) =>
+          tag === "." ? scope : (scope?.[tag.trim()] ?? ""),
+      }),
     });
 
     doc.render(data);
@@ -95,9 +102,29 @@ export function mergeDocxBuffers(buffers: ArrayBuffer[]): Promise<Blob> {
 
       // DocxMerger expects JSZip instances or raw files. It works well with array buffers.
       const docx = new DocxMerger({}, buffers);
-      
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error("Combining certificates timed out. Try generating individual DOCX files in a ZIP instead."));
+        }
+      }, 60_000);
+
       docx.save('blob', function (data: Blob | ArrayBuffer | Uint8Array) {
-          resolve(data as Blob);
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        if (!data) {
+          reject(new Error("Failed to combine certificates into a single file."));
+          return;
+        }
+        const blob =
+          data instanceof Blob
+            ? data
+            : new Blob([data as BlobPart], {
+                type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              });
+        resolve(blob);
       });
     } catch (err) {
       console.error("Error combining DOCX files:", err);

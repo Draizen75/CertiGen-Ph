@@ -8,15 +8,23 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getPlaceholdersFromDocx } from "@/lib/docx-engine";
 
 interface Props {
+  initialFile?: File | null;
+  initialPlaceholders?: string[];
+  initialDelimiters?: { start: string; end: string };
   onFileSelected: (file: File, placeholders: string[], delimiters: { start: string; end: string }) => void;
 }
 
 const MAX_TEMPLATE_BYTES = 10 * 1024 * 1024;
 
-export function TemplateUpload({ onFileSelected }: Props) {
-  const [file, setFile] = useState<File | null>(null);
-  const [placeholders, setPlaceholders] = useState<string[]>([]);
-  const [delimiters, setDelimiters] = useState<{ start: string; end: string }>({ start: "{{", end: "}}" });
+export function TemplateUpload({
+  initialFile = null,
+  initialPlaceholders = [],
+  initialDelimiters = { start: "{{", end: "}}" },
+  onFileSelected,
+}: Props) {
+  const [file, setFile] = useState<File | null>(initialFile);
+  const [placeholders, setPlaceholders] = useState<string[]>(initialPlaceholders);
+  const [delimiters, setDelimiters] = useState<{ start: string; end: string }>(initialDelimiters);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

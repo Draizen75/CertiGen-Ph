@@ -12,13 +12,15 @@ import { parseExcelData, parseManualNames } from "@/lib/data-parser";
 import { toast } from "sonner";
 
 interface Props {
-  onDataReady: (data: Recipient[]) => void;
+  initialData?: Recipient[];
+  initialFileName?: string | null;
+  onDataReady: (data: Recipient[], fileName: string | null) => void;
   onBack: () => void;
 }
 
-export function DataInput({ onDataReady, onBack }: Props) {
-  const [data, setData] = useState<Recipient[]>([]);
-  const [excelFileName, setExcelFileName] = useState<string | null>(null);
+export function DataInput({ initialData = [], initialFileName = null, onDataReady, onBack }: Props) {
+  const [data, setData] = useState<Recipient[]>(initialData);
+  const [excelFileName, setExcelFileName] = useState<string | null>(initialFileName);
   const [bulkNames, setBulkNames] = useState("");
   const [sharedEvent, setSharedEvent] = useState("");
   const [sharedDate, setSharedDate] = useState("");
@@ -180,6 +182,11 @@ export function DataInput({ onDataReady, onBack }: Props) {
                             aria-label={`Edit ${column} for recipient ${index + 1}`}
                             value={String(row[column] ?? "")}
                             onChange={(event) => updateCell(index, column, event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === "Escape") {
+                                setEditingIndex(null);
+                              }
+                            }}
                             className="h-9 min-w-32"
                           />
                         ) : (
@@ -212,9 +219,15 @@ export function DataInput({ onDataReady, onBack }: Props) {
         </section>
       )}
 
+      {data.length === 0 && bulkNames.trim().length > 0 && (
+        <p className="text-center text-xs text-amber-700 dark:text-amber-400">
+          Click &ldquo;Apply recipient names&rdquo; above to load your pasted list before continuing.
+        </p>
+      )}
+
       <div className="flex flex-col-reverse justify-between gap-3 border-t pt-5 sm:flex-row">
         <Button className="w-full sm:w-auto" variant="outline" onClick={onBack}><ArrowLeft className="mr-2 size-4" />Back to template</Button>
-        <Button className="w-full sm:w-auto" onClick={() => onDataReady(data)} disabled={data.length === 0 || isImporting}>
+        <Button className="w-full sm:w-auto" onClick={() => onDataReady(data, excelFileName)} disabled={data.length === 0 || isImporting}>
           Continue with {data.length.toLocaleString()} recipients<ArrowRight className="ml-2 size-4" />
         </Button>
       </div>

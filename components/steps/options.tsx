@@ -9,12 +9,13 @@ import { OutputMode } from "@/lib/types";
 
 interface Props {
   recipientsCount: number;
+  initialOutputMode?: OutputMode;
   onBack: () => void;
   onGenerate: (mode: OutputMode) => void;
 }
 
-export function Options({ recipientsCount, onBack, onGenerate }: Props) {
-  const [outputMode, setOutputMode] = useState<OutputMode>("COMBINED_DOCX");
+export function Options({ recipientsCount, initialOutputMode = "COMBINED_DOCX", onBack, onGenerate }: Props) {
+  const [outputMode, setOutputMode] = useState<OutputMode>(initialOutputMode);
 
   const options = [
     {

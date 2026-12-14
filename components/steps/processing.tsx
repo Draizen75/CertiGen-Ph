@@ -18,6 +18,7 @@ interface Props {
   delimiters: { start: string; end: string };
   outputMode: OutputMode;
   onBack: () => void;
+  onReset: () => void;
 }
 
 function safeFileName(value: string, fallback: string) {
@@ -32,13 +33,23 @@ function safeFileName(value: string, fallback: string) {
   return cleaned || fallback;
 }
 
-export function Processing({ templateFile, recipients, mapping, delimiters, outputMode, onBack }: Props) {
+export function Processing({ templateFile, recipients, mapping, delimiters, outputMode, onBack, onReset }: Props) {
   const [progress, setProgress] = useState(0);
   const [processed, setProcessed] = useState(0);
   const [status, setStatus] = useState<"processing" | "completed" | "error">("processing");
   const [error, setError] = useState<string | null>(null);
   const [finalBlob, setFinalBlob] = useState<Blob | null>(null);
   const [generationAttempt, setGenerationAttempt] = useState(0);
+
+  useEffect(() => {
+    if (status !== "processing") return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +71,12 @@ export function Processing({ templateFile, recipients, mapping, delimiters, outp
         const docxBuffers: ArrayBuffer[] = [];
         const zip = outputMode === "SEPARATE_DOCX" ? new JSZip() : null;
         const usedNames = new Set<string>();
-        const nameColumn = Object.entries(mapping).find(([placeholder]) => placeholder.toLowerCase() === "name")?.[1];
+        const mappingEntries = Object.entries(mapping);
+        const nameColumn =
+          mappingEntries.find(([placeholder]) => placeholder.toLowerCase() === "name")?.[1] ??
+          mappingEntries.find(([placeholder]) => placeholder.toLowerCase().includes("name"))?.[1] ??
+          mappingEntries.find(([placeholder]) => placeholder.toLowerCase().includes("recipient"))?.[1] ??
+          mappingEntries.find(([placeholder]) => placeholder.toLowerCase().includes("participant"))?.[1];
 
         for (let index = 0; index < recipients.length; index++) {
           if (cancelled) return;
@@ -219,7 +235,7 @@ export function Processing({ templateFile, recipients, mapping, delimiters, outp
           <Button className="w-full sm:w-auto" variant="outline" onClick={onBack}><ArrowLeft className="mr-2 size-4" />{status === "error" ? "Review settings" : "Change output"}</Button>
         )}
         {status === "completed" && (
-          <Button className="w-full sm:w-auto" variant="ghost" onClick={() => window.location.reload()}>Start a new batch</Button>
+          <Button className="w-full sm:w-auto" variant="ghost" onClick={onReset}>Start a new batch</Button>
         )}
       </div>
     </div>
